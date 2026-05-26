@@ -7,14 +7,19 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
 import  androidx.appcompat.app.AppCompatActivity
+import io.github.sebgh0.stickerexporter.data.local.prefs.TokenManager
 
 class SetupActivity : AppCompatActivity() {
+
+    private lateinit var tokenManager: TokenManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Si ya tiene token, ir directo a MainActivity
-        val token = getSharedPreferences("prefs", MODE_PRIVATE).getString("token", "")
+        tokenManager = TokenManager(this)
+
+        val token = tokenManager.getToken()
+
         if (!token.isNullOrEmpty()) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
@@ -34,11 +39,8 @@ class SetupActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // Guardar token en SharedPreferences
-            getSharedPreferences("prefs", MODE_PRIVATE)
-                .edit()
-                .putString("token", token)
-                .apply()
+            // Guardar token
+            tokenManager.saveToken(token)
 
             // Ir a MainActivity
             startActivity(Intent(this, MainActivity::class.java))

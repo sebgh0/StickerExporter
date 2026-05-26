@@ -58,8 +58,8 @@ class StickerContentProvider : ContentProvider() {
             addURI(authority, METADATA, METADATA_CODE)
             addURI(authority, "$METADATA/*", METADATA_CODE_FOR_SINGLE_PACK)
             addURI(authority, "$STICKERS/*", STICKERS_CODE)
-            addURI(authority, "$STICKERS_ASSET/*/*", STICKERS_ASSET_CODE)
             addURI(authority, "$STICKERS_ASSET/*/tray.webp", STICKER_PACK_TRAY_ICON_CODE)
+            addURI(authority, "$STICKERS_ASSET/*/*", STICKERS_ASSET_CODE)
         }
         return true
     }

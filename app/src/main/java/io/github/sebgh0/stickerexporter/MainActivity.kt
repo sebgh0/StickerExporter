@@ -12,18 +12,18 @@
     import androidx.appcompat.app.AppCompatActivity
     import androidx.recyclerview.widget.GridLayoutManager
     import androidx.recyclerview.widget.RecyclerView
+    import io.github.sebgh0.stickerexporter.data.local.prefs.TokenManager
     import kotlinx.coroutines.CoroutineScope
     import kotlinx.coroutines.Dispatchers
     import kotlinx.coroutines.launch
     import okhttp3.*
     import org.json.JSONObject
     import java.io.IOException
+    import java.util.concurrent.atomic.AtomicInteger
 
     class MainActivity : AppCompatActivity() {
 
-        private val token by lazy {
-            getSharedPreferences("prefs", MODE_PRIVATE).getString("token", "") ?: ""
-        }
+        val tokenManager by lazy { TokenManager(this) }
         private val client = OkHttpClient()
         private val stickerList = mutableListOf<StickerAdapter.StickerItem>()
         private lateinit var adapter: StickerAdapter
@@ -152,7 +152,9 @@
         }
 
         private fun fetchStickerPack(packName: String) {
-            val url = "https://api.telegram.org/bot$token/getStickerSet?name=$packName"
+            val t = tokenManager.getToken() ?: ""
+            val url = "https://api.telegram.org/bot$t/getStickerSet?name=$packName"
+
             val request = Request.Builder().url(url).build()
 
             client.newCall(request).enqueue(object : Callback {
@@ -167,6 +169,7 @@
                     val json = JSONObject(body ?: "")
                     if (!json.getBoolean("ok")) {
                         runOnUiThread {
+                            progressBar.visibility = View.GONE
                             Toast.makeText(this@MainActivity, "Pack no encontrado", Toast.LENGTH_SHORT).show()
                         }
                         return
@@ -174,6 +177,8 @@
 
                     val stickers = json.getJSONObject("result").getJSONArray("stickers")
                     val tempList = mutableListOf<StickerAdapter.StickerItem>()
+                    val completed = AtomicInteger(0)
+
 
                     var validCount = 0
 
@@ -189,7 +194,7 @@
                         validCount++
 
                         val fileId = sticker.getString("file_id")
-                        fetchFilePath(fileId, tempList, validCount)
+                        fetchFilePath(fileId, tempList, validCount, completed)
                     }
                 }
             })
@@ -198,9 +203,11 @@
         private fun fetchFilePath(
             fileId: String,
             tempList: MutableList<StickerAdapter.StickerItem>,
-            total: Int
+            total: Int,
+            completed: AtomicInteger
         ) {
-            val url = "https://api.telegram.org/bot$token/getFile?file_id=$fileId"
+            val t = tokenManager.getToken() ?: ""
+            val url = "https://api.telegram.org/bot$t/getFile?file_id=$fileId"
             val request = Request.Builder().url(url).build()
 
             client.newCall(request).enqueue(object : Callback {
@@ -211,11 +218,12 @@
                     val json = JSONObject(body ?: "")
                     if (json.getBoolean("ok")) {
                         val filePath = json.getJSONObject("result").getString("file_path")
-                        val downloadUrl = "https://api.telegram.org/file/bot$token/$filePath"
+                        val downloadUrl = "https://api.telegram.org/file/bot$t/$filePath"
 
                         synchronized(tempList) {
                             tempList.add(StickerAdapter.StickerItem(fileId, downloadUrl))
-                            if (tempList.size == total) {
+
+                            if (completed.incrementAndGet() == total) {
                                 runOnUiThread {
                                     stickerList.clear()
                                     stickerList.addAll(tempList)
